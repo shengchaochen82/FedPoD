@@ -10,7 +10,12 @@ from torch.nn import functional as F
 
 def haversine_km(coords: Tensor) -> Tensor:
     """Pairwise great-circle distances from [latitude, longitude] in degrees (Eq. 7)."""
-    lat, lon = torch.deg2rad(coords).unbind(-1)
+    # The two date-line labels and all longitudes at a pole denote the
+    # same point. Resolve these aliases before rounding angles to radians.
+    lat, lon = coords.unbind(-1)
+    lon = torch.where(lon == 180, -180, lon)
+    lon = torch.where(lat.abs() == 90, 0, lon)
+    lat, lon = torch.deg2rad(lat), torch.deg2rad(lon)
     dlat = lat[:, None] - lat
     dlon = lon[:, None] - lon
     cos_lat = lat.cos()
@@ -63,9 +68,16 @@ class _PromptGraph(nn.Module):
         self.key = deepcopy(self.query)
         self.gate = nn.Linear(hidden, 1, bias=False)
 
-    def forward(self, x: Tensor) -> Tensor:
+    @staticmethod
+    def standardize(x: Tensor) -> Tensor:
         x = x - x.mean(dim=0)
-        x = x / x.square().mean().clamp_min(1e-12).sqrt()
+        return x / x.square().mean().clamp_min(1e-12).sqrt()
+
+    def forward(self, x: Tensor) -> Tensor:
+        return self.attention(self.standardize(x))
+
+    def attention(self, x: Tensor) -> Tensor:
+        """Compute edge weights from standardized prompt features."""
         q, k = self.query(x), self.key(x)
         scores = q @ k.T / math.sqrt(q.size(1))
         # W(q_i - k_j) = Wq_i - Wk_j avoids allocating [clients, clients, hidden].
@@ -132,16 +144,19 @@ class DynamicGraph(nn.Module):
             )
             targets = _graph_targets(*views, raw_distances=self.raw_distances)
             graphs = (self.full, self.tv, self.spatial)
+            # Uploads are fixed for this round. Only the attention parameters
+            # change between SGD steps. Targets still use the raw uploads.
+            features = tuple(_PromptGraph.standardize(view) for view in views)
             # Use the paper's SGD schedule (Appendix B.3).
             optimizer = torch.optim.SGD(self.parameters(), lr=lr)
             with torch.enable_grad():
                 for _ in range(epochs):
                     optimizer.zero_grad(set_to_none=True)
-                    loss = sum(
-                        F.mse_loss(F.normalize(graph(x), p=2, dim=1), target)
-                        for graph, x, target in zip(graphs, views, targets)
-                    )
-                    loss.backward()
+                    # The three graphs have disjoint parameters. Backpropagate
+                    # one view at a time so only one attention graph stays live.
+                    for graph, x, target in zip(graphs, features, targets):
+                        prediction = F.normalize(graph.attention(x), p=2, dim=1)
+                        F.mse_loss(prediction, target).backward()
                     optimizer.step()
 
         adjacency = self(prompts, coords, alpha)

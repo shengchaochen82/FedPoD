@@ -65,7 +65,7 @@ The submitted TSFormerB checkpoints use **128** embedding dimensions, the defaul
 
 ## Evaluation
 
-`best.pt` contains the forecast model, personalized prompts, coordinates, normalization statistics and configuration. Keep it local if station locations are sensitive. Use the same inputs and ordering with `--evaluate`. The evaluator pools errors over all target values before taking the RMSE square root. It records standardized MAE and RMSE alongside their 100× display values.
+`best.pt` contains the forecast model, personalized prompts, coordinates, normalization statistics and configuration. Keep it local if station locations are sensitive. Use the same inputs and ordering with `--evaluate`. Evaluation uses the batch size saved in the checkpoint. Set `--batch-size` to override it. The evaluator pools errors over all target values before taking the RMSE square root. It records standardized MAE and RMSE alongside their 100× display values.
 
 ```bash
 python -m fedpod --data weather.npz --task 2 --output runs/weather

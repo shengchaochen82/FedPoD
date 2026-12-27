@@ -1,11 +1,23 @@
 """Checks for FedPoD server-side prompt personalization."""
 
 import math
+from copy import deepcopy
 
 import pytest
 import torch
 
-from fedpod.graph import DynamicGraph, haversine_km
+from fedpod.graph import DynamicGraph, _graph_targets, haversine_km
+
+
+def test_same_location_on_date_line_or_at_poles():
+    coords = torch.tensor(
+        [[35, -180], [35, 180], [90, 70], [90, 10], [-90, 0], [-90, 179]],
+        dtype=torch.float32,
+    )
+    km = haversine_km(coords)
+    assert torch.equal(km[::2], km[1::2])
+    assert km[0, 1] == km[2, 3] == km[4, 5] == 0
+    assert km[2, 4] == pytest.approx(math.pi * 6371)
 
 
 def test_haversine_antipodes_and_date_line():
@@ -96,9 +108,31 @@ def test_colocated_identical_clients(clients):
     torch.testing.assert_close(weights, torch.full((clients, clients), 1.0 / clients))
 
 
-def test_graph_targets_favor_similar_clients():
-    from fedpod.graph import _graph_targets
+@pytest.mark.parametrize("raw", [False, True])
+def test_cached_graph_inputs_match_recomputing_each_step(raw):
+    torch.manual_seed(19)
+    graph = DynamicGraph(4, 3, raw_distances=raw)
+    reference = deepcopy(graph)
+    p = torch.randn(7, 3, 4, 3)
+    coords = torch.randn(7, 2)
+    views = (p.flatten(1), p[:, :2].flatten(1), p[:, 2].flatten(1))
+    targets = _graph_targets(*views, raw_distances=raw)
+    modules = (reference.full, reference.tv, reference.spatial)
+    optimizer = torch.optim.SGD(reference.parameters(), lr=0.01)
+    for _ in range(3):
+        optimizer.zero_grad(set_to_none=True)
+        loss = sum(
+            (torch.nn.functional.normalize(module(x)) - target).square().mean()
+            for module, x, target in zip(modules, views, targets)
+        )
+        loss.backward()
+        optimizer.step()
+    _, weights = graph.aggregate(p, coords, epochs=3, lr=0.01)
+    torch.testing.assert_close(graph.state_dict(), reference.state_dict())
+    torch.testing.assert_close(weights, reference(p, coords))
 
+
+def test_graph_targets_favor_similar_clients():
     vectors = torch.tensor([[1.0, 0.0], [1.0, 0.1], [-1.0, 0.0]])
     for target in _graph_targets(vectors, vectors, vectors):
         assert target[0, 1] > target[0, 2]

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="160" viewBox="0 0 1000 160" role="img" aria-labelledby="title">
+  <title id="title">FedPoD · Station locations → Three prompt views → Personalized graph</title>
+  <style>
+    svg{color:#08776e}
+    .bg{fill:#edf8f5}
+    .other{color:#385ca0}
+    .plane{fill:#f6fffd;stroke:currentColor;stroke-width:2}
+    .guide{fill:none;stroke:currentColor;stroke-width:2;opacity:.32}
+    .highlight{fill:#ffbe55}
+    text{fill:#152e48;font:600 23px Helvetica,Arial,sans-serif;text-anchor:middle}
+    @media(prefers-color-scheme:dark){
+      svg{color:#6dd9bf}
+      .other{color:#aebeff}
+      .bg{fill:#0d282c}
+      .plane{fill:#132c3d}
+      text{fill:#e3f1ff}
+    }
+  </style>
+  <rect class="bg" width="1000" height="160" rx="16"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(170 61)">
+      <path d="M-96 -30L-31 -38 29 -24 96 -35V24L29 38 -31 23 -96 36Z" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity=".07"/>
+      <path d="M-31 -38V23M29 -24V38M-96 -8L-31 -16 29 -2 96 -13M-96 14L-31 1 29 16 96 1" class="guide"/>
+      <path d="M-80 28Q-40 -14 0 15T80 -19" fill="none" stroke="currentColor" stroke-width="2.5" opacity=".45"/>
+      <path d="M-55 13L56 -4" stroke="currentColor" stroke-width="3" stroke-dasharray="5 5"/>
+      <defs><g id="pin"><path d="M0 0C-5 -7 -15 -15 -15 -24A15 15 0 0 1 15 -24C15 -15 5 -7 0 0Z" fill="currentColor"/><circle cy="-24" r="6" class="highlight"/></g></defs><use href="#pin" x="-55" y="13"/><use href="#pin" x="56" y="-4"/>
+    </g>
+    <g transform="translate(500 60)">
+      <defs>
+        <g id="view">
+          <path d="M-34 -33L34 -33 15 5 -53 5Z" class="plane"/>
+          <path d="M-17 -33L-36 5M0 -33L-19 5M17 -33L-2 5M-40 -21H28M-46 -9H22" stroke="currentColor" stroke-width="1.5" opacity=".6"/>
+          <path d="M-4 -24L26 -24 -7 -5 -29 -5Z" stroke="currentColor" stroke-width="2" fill="none"/>
+          <g fill="currentColor"><circle cx="-4" cy="-24" r="4"/><circle cx="26" cy="-24" r="4"/><circle cx="-7" cy="-5" r="4"/><circle cx="-29" cy="-5" r="4"/></g>
+        </g>
+      </defs>
+      <use href="#view" x="-48" y="32"/><use href="#view" x="10" y="14" class="other"/><use href="#view" x="67" y="-4"/>
+    </g>
+    <g transform="translate(830 60)">
+      <path d="M-91 9L-45 -28 3 0 -27 34 -91 9 3 0 67 -30 90 16 33 34 3 0 90 16M-27 34H33M-45 -28L67 -30" fill="none" stroke="currentColor" stroke-width="2.3" opacity=".51"/>
+      <path d="M-45 -28L3 0 90 16M3 0L-27 34" stroke="currentColor" stroke-width="4" fill="none"/>
+      <g fill="currentColor"><circle cx="-91" cy="9" r="7"/><circle cx="-45" cy="-28" r="8"/><circle cx="-27" cy="34" r="7"/><circle cx="67" cy="-30" r="7"/><circle cx="90" cy="16" r="8"/><circle cx="33" cy="34" r="6"/></g>
+      <circle cx="3" r="20" fill="currentColor" opacity=".14"/><circle cx="3" r="11" class="highlight" stroke="currentColor" stroke-width="3"/>
+    </g>
+    <path d="M302 61H368M358 51L368 61 358 71M632 61H698M688 51L698 61 688 71" fill="none" stroke="currentColor" stroke-width="3" opacity=".66"/>
+  </g>
+  <text x="170" y="135">Station locations</text>
+  <text x="500" y="135">Three prompt views</text>
+  <text x="830" y="135">Personalized graph</text>
+</svg>

@@ -15,12 +15,40 @@ from fedpod.training import (
     FedAvg,
     Federation,
     Schedule,
+    _batches,
     evaluate,
     geometric_mask,
     masked_loss,
     neighbors_of,
     prompt_penalty,
 )
+
+
+@pytest.mark.parametrize("target", [None, 3])
+@pytest.mark.parametrize("window", [1, 12])
+def test_batch_gather_matches_scalar_windows_and_sampling(target, window):
+    values, coords = load_data(None)
+    values[0, 170:172, 1] = torch.nan
+    values[0, 180, 3] = torch.nan
+    data = WeatherData(values, coords, window=window, target=target)
+    for split in ("pretrain", "train", "val", "test"):
+        dataset = data.dataset(0, split)
+        shuffle = split in ("pretrain", "train")
+        rng = torch.Generator().manual_seed(17)
+        reference = torch.utils.data.DataLoader(
+            dataset, 7, shuffle=shuffle, generator=rng
+        )
+        expected = list(reference)
+        end_state = rng.get_state()
+        rng.manual_seed(17)
+        actual = list(_batches(dataset, 7, shuffle=shuffle, generator=rng))
+        assert torch.equal(rng.get_state(), end_state)
+        assert len(expected) == len(actual)
+        for old, new in zip(expected, actual):
+            if split == "pretrain":
+                assert torch.equal(new, old)
+            else:
+                assert torch.equal(new[0], old[0]) and torch.equal(new[1], old[1])
 
 
 def test_masked_reconstruction_and_transition_probabilities():
@@ -97,7 +125,17 @@ def test_cli_round_trip(tmp_path, task):
     output = tmp_path / "fit"
     demo = ["--demo", "--device", "cpu"]
     args = arguments(
-        [*demo, "--task", str(task), "--step", "6", "--output", str(output)]
+        [
+            *demo,
+            "--task",
+            str(task),
+            "--step",
+            "6",
+            "--batch-size",
+            "7",
+            "--output",
+            str(output),
+        ]
     )
     metrics = run(args)
     report = json.loads((output / "metrics.json").read_text())

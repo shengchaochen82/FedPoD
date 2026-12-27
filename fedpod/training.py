@@ -71,6 +71,17 @@ def sample_clients(count: int, fraction: float) -> list[int]:
     return torch.randperm(count)[: max(1, int(count * fraction))].tolist()
 
 
+def _batches(dataset, batch_size, *, shuffle=False, generator=None):
+    """Keep DataLoader's sampling order, but gather a whole batch in one call."""
+    return DataLoader(
+        range(len(dataset)),
+        batch_size,
+        shuffle=shuffle,
+        generator=generator,
+        collate_fn=dataset.__getitem__,
+    )
+
+
 class FedAvg:
     """Stream sample-weighted trainable parameters, excluding the frozen encoder."""
 
@@ -106,7 +117,7 @@ def pretrain(model: FoundationModel, data: WeatherData, cfg: Schedule) -> None:
             local = deepcopy(model).train()
             optimizer = torch.optim.Adam(local.parameters(), lr=cfg.pretrain_lr)
             dataset = data.dataset(client, "pretrain")
-            batches = DataLoader(dataset, cfg.batch_size, shuffle=True)
+            batches = _batches(dataset, cfg.batch_size, shuffle=True)
             for _ in range(cfg.pretrain_epochs):
                 for x in batches:
                     x = x.to(device)
@@ -184,7 +195,7 @@ class Federation:
         )
         peers = neighbors_of(self.weights, client, cfg.subgraph_step)
         neighbors = self.personal[peers]
-        batches = DataLoader(
+        batches = _batches(
             self.data.dataset(client, "train"), cfg.batch_size, shuffle=True
         )
         for _ in range(cfg.local_epochs):
@@ -246,7 +257,7 @@ def evaluate(
         for client in range(data.clients):
             model.load_prompts_(prompts[client])
             coords = data.coords[client].to(device)
-            for x, y in DataLoader(
+            for x, y in _batches(
                 data.dataset(client, split), batch_size, generator=generator
             ):
                 error = model(x.to(device), coords) - y.to(device)

@@ -184,34 +184,34 @@ class _Windows(Dataset):
         horizon: int,
         columns: slice,
     ):
-        self.series = series
-        self.missing = missing
+        # Views share the normalized series. Indexing with a batch of starts
+        # gathers only the requested histories and target columns.
+        windows = series.unfold(0, window + horizon, 1).transpose(1, 2)
+        self.history = windows[:, :window]
+        self.targets = windows[:, window:, columns]
         self.zero = zero
-        self.window = window
-        self.horizon = horizon
-        self.columns = columns
+        self.trailing = self.previous = None
+        if missing is not None:
+            self.trailing = missing[window - 1 : -horizon]
+            if window > 1:
+                self.previous = self.trailing & missing[window - 2 : -horizon - 1]
 
     def __len__(self) -> int:
-        return len(self.series) - self.window - self.horizon + 1
+        return len(self.history)
 
-    def __getitem__(self, index: int) -> tuple[Tensor, Tensor]:
-        if index < 0:
-            index += len(self)
-        if not 0 <= index < len(self):
-            raise IndexError(index)
-        cutoff = index + self.window
-        x = self.series[index:cutoff]
-        y = self.series[cutoff : cutoff + self.horizon, self.columns]
-        # An interpolated gap at the end of x could depend on the first hours of y.
-        # Treat it as an unbounded edge gap at this forecast origin.
-        if self.missing is not None and self.missing[cutoff - 1].any():
-            x = x.clone()
-            trailing = self.missing[cutoff - 1]
-            x[-1] = torch.where(trailing, self.zero, x[-1])
-            if self.window >= 2:
-                trailing = trailing & self.missing[cutoff - 2]
-                x[-2] = torch.where(trailing, self.zero, x[-2])
-        return x, y
+    def __getitem__(self, index: int | list[int]) -> tuple[Tensor, Tensor]:
+        x = self.history[index]
+        if self.trailing is not None:
+            # At the forecast boundary, interpolation of a one- or two-hour
+            # gap could use the first target. Never modify an overlapping view.
+            if not isinstance(index, list):
+                x = x.clone()
+            x[..., -1, :] = torch.where(self.trailing[index], self.zero, x[..., -1, :])
+            if self.previous is not None:
+                x[..., -2, :] = torch.where(
+                    self.previous[index], self.zero, x[..., -2, :]
+                )
+        return x, self.targets[index]
 
 
 class WeatherData:

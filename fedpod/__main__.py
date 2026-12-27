@@ -155,13 +155,18 @@ def run(args):
     if args.evaluate is not None:
         state = torch.load(args.evaluate, map_location="cpu", weights_only=True)
         data = build_data(args.data, state["seed"], state["target"], state["protocol"])
-        return evaluate_checkpoint(state, data, args.device, cfg.batch_size)
+        batch_size = args.batch_size
+        if batch_size is None:
+            batch_size = state.get("schedule", {}).get("batch_size", cfg.batch_size)
+        return evaluate_checkpoint(state, data, args.device, batch_size)
 
     torch.manual_seed(args.seed)
     data = build_data(args.data, args.seed, args.target, args.protocol)
     if data.variables != 12:
         raise ValueError("FedPoD expects 12 weather variables per client")
-    output = args.output or Path("runs") / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    output = args.output or Path("runs") / datetime.now().astimezone().strftime(
+        "%Y%m%d-%H%M%S-%f"
+    )
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise FileExistsError(f"Use an empty output directory: {output}")
